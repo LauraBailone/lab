@@ -30,11 +30,33 @@ document.addEventListener('DOMContentLoaded', async () => {
     let sanityData = null;
 
     // Intentar consultar datos desde la API de Sanity CDN
+    // Carga todos los documentos de contenido en una sola request eficiente
     try {
-        const response = await fetch('https://v487s9li.apicdn.sanity.io/v2021-10-21/data/query/production?query=*[_type == "siteSettings"][0]');
+        const SANITY_BASE = 'https://v487s9li.apicdn.sanity.io/v2021-10-21/data/query/production';
+        const query = encodeURIComponent(`{
+            "settings": *[_type == "siteSettings"][0],
+            "general": *[_type == "configuracionGeneral"][0],
+            "inicio": *[_type == "paginaInicio"][0],
+            "tarjetas": *[_type == "tarjetasGlobales"][0],
+            "asesorias": *[_type == "paginaAsesorias"][0],
+            "metodo": *[_type == "paginaMetodo"][0],
+            "herramientas": *[_type == "paginaHerramientas"][0],
+            "detras": *[_type == "paginaDetrasDeLab"][0]
+        }`);
+        const response = await fetch(`${SANITY_BASE}?query=${query}`);
         const result = await response.json();
         if (result && result.result) {
-            sanityData = result.result;
+            const r = result.result;
+            // Mantener compatibilidad con siteSettings legado
+            sanityData = r.settings || {};
+            // Mezclar datos del nuevo sistema modular
+            if (r.general) Object.assign(sanityData, mapGeneral(r.general));
+            if (r.inicio) Object.assign(sanityData, mapInicio(r.inicio));
+            if (r.tarjetas) Object.assign(sanityData, mapTarjetasGlobales(r.tarjetas));
+            if (r.asesorias) Object.assign(sanityData, mapAsesorias(r.asesorias));
+            if (r.metodo) Object.assign(sanityData, mapMetodo(r.metodo));
+            if (r.herramientas) Object.assign(sanityData, mapHerramientas(r.herramientas));
+            if (r.detras) Object.assign(sanityData, mapDetrasDeLab(r.detras));
             mapSanityDataToConfig(cfg, sanityData);
         }
     } catch (error) {
@@ -1175,6 +1197,142 @@ function applySanityHotspot(imgElement, imageObj) {
     }
 }
 
+// ============================================================
+// MAPPERS: Nuevos documentos modulares → estructura compatible
+// ============================================================
+
+function mapGeneral(d) {
+    if (!d) return {};
+    const out = {};
+    if (d.whatsappLink) out.whatsappLink = d.whatsappLink;
+    if (d.instagramLink) out.instagramLink = d.instagramLink;
+    if (d.facebookLink) out.facebookLink = d.facebookLink;
+    if (d.textoCta) out.contactoCta = d.textoCta;
+    if (d.copyright) out.copyright = d.copyright;
+    if (d.logo) out.logoFooter = d.logo;
+    return out;
+}
+
+function mapInicio(d) {
+    if (!d) return {};
+    const out = {};
+    if (d.heroImagen) out.heroImagen = d.heroImagen;
+    if (d.heroTituloTop) out.heroTituloTop = d.heroTituloTop;
+    if (d.heroTituloBottom) out.heroTituloBottom = d.heroTituloBottom;
+    if (d.heroCita) out.heroCita = d.heroCita;
+    if (d.heroBoton) out.heroBoton = d.heroBoton;
+    if (d.presentacionScript) out.presentacionScript = d.presentacionScript;
+    if (d.presentacionDescripcion) out.metodoPreviewTexto = d.presentacionDescripcion;
+    if (d.presentacionBoton) out.presentacionBoton = d.presentacionBoton;
+    if (d.presentacionImagen) out.metodoPreviewImagen = d.presentacionImagen;
+    return out;
+}
+
+function mapTarjetasGlobales(d) {
+    if (!d) return {};
+    const out = {};
+    // Bio Global
+    if (d.bioTitular) out.bioTarjetaTitular = d.bioTitular;
+    if (d.bioResumen) out.bioTarjetaResumen = d.bioResumen;
+    if (d.bioImagenPaisaje) out.bioTarjetaImagenPaisaje = d.bioImagenPaisaje;
+    if (d.bioImagenPerfil) out.bioTarjetaImagenPerfil = d.bioImagenPerfil;
+    // Tarjetas Asesorías
+    const tarjetasAsesorias = [];
+    [d.tarjetaAsesoria1, d.tarjetaAsesoria2, d.tarjetaAsesoria3].forEach(t => {
+        if (t && (t.titulo || t.descripcion)) {
+            tarjetasAsesorias.push({
+                titulo: t.titulo || '',
+                subtitulo: t.subtitulo || '',
+                descripcion: t.descripcion || '',
+                imagenTarjeta: t.imagen || null,
+            });
+        }
+    });
+    if (tarjetasAsesorias.length > 0) out.tarjetasAsesoriasGlobales = tarjetasAsesorias;
+    // Tarjetas Método LAB
+    if (d.tarjetaMetodo1) {
+        if (d.tarjetaMetodo1.titulo) out.metodoTarjeta1Titulo = d.tarjetaMetodo1.titulo;
+        if (d.tarjetaMetodo1.descripcion) out.metodoTarjetaGastronomyResumen = d.tarjetaMetodo1.descripcion;
+        if (d.tarjetaMetodo1.imagen) out.metodoTarjeta1Imagen = d.tarjetaMetodo1.imagen;
+    }
+    if (d.tarjetaMetodo2) {
+        if (d.tarjetaMetodo2.titulo) out.metodoTarjeta2Titulo = d.tarjetaMetodo2.titulo;
+        if (d.tarjetaMetodo2.descripcion) out.metodoTarjetaHospitalityResumen = d.tarjetaMetodo2.descripcion;
+        if (d.tarjetaMetodo2.imagen) out.metodoTarjeta2Imagen = d.tarjetaMetodo2.imagen;
+    }
+    return out;
+}
+
+function mapAsesorias(d) {
+    if (!d) return {};
+    const out = {};
+    if (d.heroImagen) out.asesoriasImagenHero = d.heroImagen;
+    if (d.heroTitulo) out.asesoriasTituloHero = d.heroTitulo;
+    if (d.introSubtitulo) out.asesoriasIntroSubtitulo = d.introSubtitulo;
+    if (d.introTitulo) out.asesoriasIntroTitulo = d.introTitulo;
+    if (d.inversionTexto) out.inversionTexto = d.inversionTexto;
+    if (d.brochurePdf) out.brochureAsesoriasFile = d.brochurePdf;
+    if (d.servicios && d.servicios.length > 0) out.asesoriasServicios = d.servicios;
+    return out;
+}
+
+function mapMetodo(d) {
+    if (!d) return {};
+    const out = {};
+    if (d.heroImagen) out.metodoImagenHero = d.heroImagen;
+    if (d.heroDescripcion) out.metodoDescripcionHero = d.heroDescripcion;
+    if (d.brochurePdf) out.brochureMetodoFile = d.brochurePdf;
+    if (d.gastronomyDescripcion) out.metodoDetallesGastronomy = d.gastronomyDescripcion;
+    if (d.hospitalityDescripcion) out.metodoDetallesHospitality = d.hospitalityDescripcion;
+    if (d.gastronomyFases && d.gastronomyFases.length > 0) out.fasesGastronomy = d.gastronomyFases;
+    if (d.hospitalityFases && d.hospitalityFases.length > 0) out.fasesHospitality = d.hospitalityFases;
+    return out;
+}
+
+function mapHerramientas(d) {
+    if (!d) return {};
+    const out = {};
+    if (d.herramientas && d.herramientas.length > 0) {
+        out.herramientasLista = d.herramientas.map(h => ({
+            titulo: h.titulo || '',
+            subtitulo: h.subtitulo || '',
+            resumen: h.resumen || '',
+            imagen: h.imagen || null,
+            precioArs: h.precioArs,
+            precioUsd: h.precioUsd,
+            linkMercadoPago: h.linkMercadoPago || '',
+            linkStripe: h.linkStripe || '',
+            id: h.id || '',
+        }));
+    }
+    if (d.academia && d.academia.length > 0) {
+        out.academiaLista = d.academia.map(a => ({
+            titulo: a.titulo || '',
+            subtitulo: a.subtitulo || '',
+            resumen: a.resumen || '',
+            imagen: a.imagen || null,
+            precioArs: a.precioArs,
+            precioUsd: a.precioUsd,
+            linkMercadoPago: a.linkMercadoPago || '',
+            linkStripe: a.linkStripe || '',
+            id: a.id || '',
+        }));
+    }
+    return out;
+}
+
+function mapDetrasDeLab(d) {
+    if (!d) return {};
+    const out = {};
+    if (d.heroTitulo) out.bioTituloHero = d.heroTitulo;
+    if (d.intro) out.bioIntro = d.intro;
+    if (d.bloque1) out.bloque1 = d.bloque1;
+    if (d.bloque2) out.bloque2 = d.bloque2;
+    if (d.bloque3) out.bloque3 = d.bloque3;
+    if (d.destacadoFinal) out.bioDestacadoFinal = d.destacadoFinal;
+    return out;
+}
+
 function mapSanityDataToConfig(cfg, data) {
     if (!data) return;
 
@@ -1220,10 +1378,35 @@ function mapSanityDataToConfig(cfg, data) {
             };
         });
     }
+    // Tarjetas globales de asesorías (nuevo sistema)
+    if (data.tarjetasAsesoriasGlobales && data.tarjetasAsesoriasGlobales.length > 0) {
+        cfg.landing.servicios_preview.items = data.tarjetasAsesoriasGlobales.map(t => ({
+            titulo: t.titulo,
+            subtitulo: t.subtitulo,
+            descripcion: t.descripcion,
+            imagen: getSanityImageUrl(t.imagenTarjeta) || null
+        }));
+    }
+
+    // Hero Inicio — nuevos campos
+    if (data.heroCita) cfg.landing.hero.cita = data.heroCita;
+    if (data.heroBoton) cfg.landing.hero.boton = data.heroBoton;
+    if (data.presentacionScript) cfg.landing.metodo_preview.script = data.presentacionScript;
+    if (data.presentacionBoton) cfg.landing.metodo_preview.boton = data.presentacionBoton;
 
     // Pestaña 5: Método LAB (Fases del método & Brochure PDF override)
     if (data.metodoTarjetaGastronomyResumen) cfg.landing.metodo_cards.card_1.descripcion = data.metodoTarjetaGastronomyResumen;
     if (data.metodoTarjetaHospitalityResumen) cfg.landing.metodo_cards.card_2.descripcion = data.metodoTarjetaHospitalityResumen;
+    if (data.metodoTarjeta1Titulo) cfg.landing.metodo_cards.card_1.titulo = data.metodoTarjeta1Titulo;
+    if (data.metodoTarjeta2Titulo) cfg.landing.metodo_cards.card_2.titulo = data.metodoTarjeta2Titulo;
+    if (data.metodoTarjeta1Imagen) {
+        const url = getSanityImageUrl(data.metodoTarjeta1Imagen);
+        if (url) cfg.imagenes.gastronomy_plan = url;
+    }
+    if (data.metodoTarjeta2Imagen) {
+        const url = getSanityImageUrl(data.metodoTarjeta2Imagen);
+        if (url) cfg.imagenes.hospitality_plan = url;
+    }
     if (data.metodoDetallesGastronomy) cfg.metodo_lab.plan_gastronomy.descripcion = data.metodoDetallesGastronomy;
     if (data.metodoDetallesHospitality) cfg.metodo_lab.plan_hospitality.descripcion = data.metodoDetallesHospitality;
     if (data.fasesGastronomy && data.fasesGastronomy.length > 0) {
@@ -1240,15 +1423,36 @@ function mapSanityDataToConfig(cfg, data) {
         }
     }
 
-    // Pestaña 6: Herramientas (Detalle de planillas)
+    // Pestaña 6: Herramientas — con precios y links de pago
     if (data.herramientasLista && data.herramientasLista.length > 0) {
-        cfg.herramientas = data.herramientasLista.map(item => {
+        cfg.productos_digitales.herramientas = data.herramientasLista.map(item => {
             const imgUrl = getSanityImageUrl(item.imagen);
             return {
+                id: item.id || '',
                 titulo: item.titulo,
                 subtitulo: item.subtitulo,
                 resumen: item.resumen,
-                imagen: imgUrl || 'assets/images/laura-bailone-rentabilidad-gastronomica.webp'
+                imagen: imgUrl || 'assets/images/laura-bailone-rentabilidad-gastronomica.webp',
+                precio_ars: item.precioArs || 0,
+                precio_usd: item.precioUsd || 0,
+                link_mp: item.linkMercadoPago || '',
+                link_stripe: item.linkStripe || '',
+            };
+        });
+    }
+    if (data.academiaLista && data.academiaLista.length > 0) {
+        cfg.productos_digitales.academia = data.academiaLista.map(item => {
+            const imgUrl = getSanityImageUrl(item.imagen);
+            return {
+                id: item.id || '',
+                titulo: item.titulo,
+                subtitulo: item.subtitulo,
+                resumen: item.resumen,
+                imagen: imgUrl || 'assets/images/laura-bailone-consultoria-gastronomica.webp',
+                precio_ars: item.precioArs || 0,
+                precio_usd: item.precioUsd || 0,
+                link_mp: item.linkMercadoPago || '',
+                link_stripe: item.linkStripe || '',
             };
         });
     }
