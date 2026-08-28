@@ -7,6 +7,7 @@ export default defineCliConfig({
   },
   studioHost: 'labgastronomy',
   deployment: {
+    appId: 'tayivfjqg79lr4q65uul2kym',
     autoUpdates: false,
   },
   vite: (config) => {
