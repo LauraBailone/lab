@@ -26,7 +26,42 @@ const SANITY_URL = `https://${SANITY_PROJECT_ID}.api.sanity.io/v${SANITY_API_VER
 // ============================================================
 // BASE DE DATOS ESTÁTICA (Fallback para pruebas en local)
 // ============================================================
-const BLOG_POSTS_FALLBACK = [];
+const BLOG_POSTS_FALLBACK = [
+    {
+        id: 'restaurantes-que-venden-pero-no-ganan',
+        titulo: 'Restaurantes que venden pero no ganan',
+        extracto: 'Descubrí los 3 errores financieros más comunes en gastronomía y cómo solucionarlos para hacer tu negocio realmente rentable.',
+        categoria: 'GESTIÓN & RENTABILIDAD',
+        fecha: '2026-02-15',
+        imagen: 'assets/images/laura-bailone-blog-1.webp',
+        contenido_md: `## ¿Por qué tu restaurante vende bien pero no deja margen?
+
+Muchos dueños de restaurantes se encuentran con la misma paradoja al final del mes: el salón estuvo lleno, las ventas superaron los récords anteriores, pero la cuenta bancaria no refleja ese esfuerzo.
+
+### 1. Descontrol en el Costo de Mercadería Vendida (CMV)
+Sin fichas técnicas actualizadas al centavo, cada plato que sale de la cocina puede estar erosionando tu margen operativo.
+
+### 2. Gastos Ocultos y Mermas
+Desde recetas no estandarizadas hasta compras sin cotización comparativa.
+
+### 3. Falta de Punto de Equilibrio Claro
+Si no sabés exactamente cuánto necesitás facturar por día para cubrir tus costos fijos y variables, estás navegando a ciegas.`
+    },
+    {
+        id: 'hospitalidad-consciente-hoteles',
+        titulo: 'Crea tu propia experiencia en tu hotel',
+        extracto: 'Cómo conectar la propuesta gastronómica con la identidad del hotel para elevar el valor percibido por el huésped.',
+        categoria: 'HOSPITALIDAD & CONCEPTO',
+        fecha: '2026-01-20',
+        imagen: 'assets/images/laura-bailone-blog-2.webp',
+        contenido_md: `## La gastronomía como pilar de la experiencia del huésped
+
+En la hotelería moderna, el desayuno y el servicio de Alimentos & Bebidas (A&B) ya no son un simple servicio complementario: son el factor diferenciador que define la memoria de la estadía.
+
+### Diseñando experiencias con identidad local
+Integrar insumos de productores locales y crear cartas estacionales no solo optimiza costos, sino que construye una historia auténtica que los huéspedes aman compartir.`
+    }
+];
 
 // ============================================================
 // FUNCIÓN PRINCIPAL: Intenta cargar desde Sanity, usa fallback si falla
@@ -70,17 +105,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const isPostPage = path.includes('blog-post');
     const isBlogPreview = document.getElementById('blog-preview') !== null;
     const isBlogGrid = document.getElementById('blog-grid-container') !== null;
+    const hasFooterBlogList = document.getElementById('footer-blog-list') !== null;
 
-    console.log('[Blog] isPostPage:', isPostPage, '| isBlogPreview:', isBlogPreview, '| isBlogGrid:', isBlogGrid);
+    console.log('[Blog] isPostPage:', isPostPage, '| isBlogPreview:', isBlogPreview, '| isBlogGrid:', isBlogGrid, '| hasFooterBlogList:', hasFooterBlogList);
 
-    if (!isPostPage && !isBlogPreview && !isBlogGrid) {
+    if (!isPostPage && !isBlogPreview && !isBlogGrid && !hasFooterBlogList) {
         console.log('[Blog] No se detectó ningún contenedor válido. Saliendo.');
         return;
     }
 
     const posts = await loadBlogPosts();
 
-    // Actualizar siempre los 4 posts más recientes en la columna del Footer
+    // Actualizar siempre los 2 posts más recientes en la columna del Footer
     updateFooterBlogLinks(posts);
 
     if (isPostPage) {
@@ -108,13 +144,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
+function truncateWords(text, maxWords = 8) {
+    if (!text) return '';
+    const words = text.trim().split(/\s+/);
+    if (words.length <= maxWords) return text;
+    return words.slice(0, maxWords).join(' ') + '...';
+}
+
 function updateFooterBlogLinks(posts) {
     const list = document.getElementById('footer-blog-list');
     if (!list || !posts || posts.length === 0) return;
 
-    const latestFour = posts.slice(0, 4);
-    list.innerHTML = latestFour.map(post => `
-        <li><a href="blog-post.html?id=${post.id}">${post.titulo}</a></li>
+    // Se muestran siempre únicamente los últimos 2 artículos (ocultando los anteriores)
+    const latestTwo = posts.slice(0, 2);
+    list.innerHTML = latestTwo.map(post => `
+        <li><a href="blog-post.html?id=${post.id}">${truncateWords(post.titulo, 8)}</a></li>
     `).join('');
 }
 
@@ -134,14 +178,14 @@ function renderMagazineBlogPreview(posts) {
     const others = posts.slice(1, 4); // Trae hasta los siguientes 3 artículos
     
     const featuredImg = featured.imagen || 'assets/images/laura-bailone-blog-2.webp';
-    const featuredLink = `blog-post.html#${featured.id}`;
+    const featuredLink = `blog-post.html?id=${featured.id}`;
 
     // Generar la lista de otros posts
     let othersHtml = '';
     if (others.length > 0) {
         othersHtml = others.map(post => `
             <li class="blog-others-item">
-                <a href="blog-post.html#${post.id}" class="blog-others-link">_ ${post.titulo}</a>
+                <a href="blog-post.html?id=${post.id}" class="blog-others-link">_ ${post.titulo}</a>
             </li>
         `).join('');
     } else {
@@ -197,7 +241,7 @@ function renderFeaturedPost(post, containerId) {
                 <span class="blog-featured-category">${post.categoria || ''}</span>
                 <h2 class="blog-featured-title">${post.titulo}</h2>
                 <p class="blog-featured-excerpt">${post.extracto || ''}</p>
-                <a href="blog-post.html#${post.id}" class="blog-featured-link">LEER ➔</a>
+                <a href="blog-post.html?id=${post.id}" class="blog-featured-link">LEER ➔</a>
             </div>
         </div>
     `;
@@ -218,9 +262,9 @@ function renderBlogGrid(posts, containerId) {
             </div>
             <div class="blog-grid-card-content">
                 <span class="blog-grid-card-category">${post.categoria || ''}</span>
-                <h3 class="blog-grid-card-title"><a href="blog-post.html#${post.id}" class="blog-post-link">${post.titulo}</a></h3>
+                <h3 class="blog-grid-card-title"><a href="blog-post.html?id=${post.id}" class="blog-post-link">${post.titulo}</a></h3>
                 <p class="blog-grid-card-excerpt">${post.extracto || ''}</p>
-                <a href="blog-post.html#${post.id}" class="blog-grid-card-link">LEER ➔</a>
+                <a href="blog-post.html?id=${post.id}" class="blog-grid-card-link">LEER ➔</a>
             </div>
         </div>`;
     }).join('');
@@ -235,15 +279,16 @@ function renderSinglePost(posts) {
         const container = document.getElementById('post-container');
         if (!container) { console.error('[Blog-Post] ERROR: No se encontró #post-container'); return; }
 
-        const postId = window.location.hash ? window.location.hash.slice(1) : null;
-        console.log('[Blog-Post] postId buscado (hash):', postId);
+        const urlParams = new URLSearchParams(window.location.search);
+        const postId = urlParams.get('id') || urlParams.get('slug') || (window.location.hash ? window.location.hash.slice(1) : null);
+        console.log('[Blog-Post] postId buscado:', postId);
 
         if (!postId) {
             container.innerHTML = `<h2 style="text-align:center;">Artículo no encontrado.</h2><div style="margin-top:2rem; text-align:center;"><a href="blog.html" class="btn">Volver al Blog</a></div>`;
             return;
         }
 
-        const post = posts.find(p => p.id === postId);
+        const post = posts.find(p => p.id === postId || p.slug === postId || p._id === postId);
         console.log('[Blog-Post] Post encontrado:', post ? post.titulo : 'NO ENCONTRADO - IDs disponibles: ' + posts.map(p=>p.id).join(', '));
 
         if (!post) {
