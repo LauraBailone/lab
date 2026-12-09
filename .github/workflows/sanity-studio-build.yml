@@ -1,0 +1,43 @@
+name: Validate Sanity Studio builds
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'sanity-studio/**'
+      - '.github/workflows/sanity-studio-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [sanity-hosted, self-hosted]
+    defaults:
+      run:
+        working-directory: sanity-studio
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sanity-studio/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build Sanity Studio
+        env:
+          STUDIO_TARGET: ${{ matrix.target == 'self-hosted' && 'self-hosted' || '' }}
+        run: npx sanity build
+      - name: Verify generated entry point
+        shell: bash
+        run: |
+          test -s dist/index.html
+          if [ "${{ matrix.target }}" = "self-hosted" ]; then
+            grep -q '/studio/' dist/index.html
+          fi
